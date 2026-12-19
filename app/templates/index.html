@@ -1,9 +1,15 @@
 {% extends "base.html" %}
 {% block content %}
-<section class="intro">
-  <h1>Classify a brain MRI slice</h1>
-  <p>Upload an MRI image to see whether the model detects a tumor, along with a Grad-CAM heatmap of the
+<section class="hero">
+  <span class="pill"><i class="dot"></i> Deep-learning MRI analysis</span>
+  <h1>Brain tumor detection, <span class="grad">explained.</span></h1>
+  <p>Upload an MRI slice and get an instant model verdict together with a Grad-CAM heatmap that highlights the
   regions that influenced the score.</p>
+  <ul class="chips">
+    <li><svg viewBox="0 0 24 24"><path d="M5 12l4 4 10-10"/></svg> Processed in memory</li>
+    <li><svg viewBox="0 0 24 24"><path d="M5 12l4 4 10-10"/></svg> Grad-CAM explainability</li>
+    <li><svg viewBox="0 0 24 24"><path d="M5 12l4 4 10-10"/></svg> Multiple models</li>
+  </ul>
 </section>
 
 {% if not models %}
@@ -14,38 +20,91 @@
 {% else %}
 <div class="grid">
   <form id="predict-form" class="card" enctype="multipart/form-data" novalidate>
-    <h2>1. Upload</h2>
-    <label class="dropzone" for="file">
+    <div class="card-title"><span class="step">1</span><h2>Upload MRI</h2></div>
+    <label class="dropzone" id="dropzone" for="file">
       <input type="file" id="file" name="file" accept=".jpg,.jpeg,.png,image/jpeg,image/png" required>
-      <span id="file-label">Choose a JPEG or PNG (max {{ max_mb }} MB)</span>
+      <div class="dz-empty" id="dz-empty">
+        <svg class="dz-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>
+        <strong>Drop an MRI image here</strong>
+        <span>or <u>browse</u> · JPEG / PNG, max {{ max_mb }} MB</span>
+      </div>
+      <div class="dz-preview hidden" id="dz-preview">
+        <img id="preview" alt="Selected MRI preview">
+        <div class="scan-line" id="scan-line"></div>
+        <div class="corner tl"></div><div class="corner tr"></div><div class="corner bl"></div><div class="corner br"></div>
+      </div>
     </label>
+    <p class="file-name hidden" id="file-label-wrap"><span id="file-label"></span>
+      <button type="button" id="clear-file" class="link-btn">Remove</button></p>
     <p class="hint">Allowed: {{ extensions }}. The image is processed in memory and is not stored.</p>
-    <img id="preview" class="preview hidden" alt="Selected MRI preview">
 
-    <h2>2. Options</h2>
+    <div class="card-title"><span class="step">2</span><h2>Options</h2></div>
     <label for="model">Model</label>
-    <select id="model" name="model">
-      {% for m in models %}<option value="{{ m }}" {% if m == default_model %}selected{% endif %}>{{ m }}</option>{% endfor %}
-    </select>
-    <label class="checkbox"><input type="checkbox" id="explain" name="explain" checked> Show Grad-CAM heatmap</label>
-    <button type="submit" id="submit" class="primary">Classify</button>
+    <div class="select-wrap">
+      <select id="model" name="model">
+        {% for m in models %}<option value="{{ m }}" {% if m == default_model %}selected{% endif %}>{{ m }}</option>{% endfor %}
+      </select>
+    </div>
+    <label class="switch" for="explain">
+      <input type="checkbox" id="explain" name="explain" checked>
+      <span class="track"><span class="thumb"></span></span>
+      <span>Show Grad-CAM heatmap</span>
+    </label>
+    <button type="submit" id="submit" class="primary">
+      <span class="btn-label">Analyse scan</span>
+      <span class="spinner" aria-hidden="true"></span>
+    </button>
     <p id="error" class="error hidden" role="alert"></p>
   </form>
 
-  <section id="result" class="card hidden" aria-live="polite">
-    <h2>Result</h2>
-    <div id="verdict" class="verdict"></div>
-    <div class="scorebar" aria-label="Model score">
-      <div class="scorebar-fill" id="score-fill"></div>
-      <div class="scorebar-threshold" id="score-threshold"></div>
+  <section id="result" class="card result" aria-live="polite">
+    <div class="card-title"><span class="step">3</span><h2>Result</h2></div>
+
+    <div id="placeholder" class="placeholder">
+      <svg viewBox="0 0 64 64" aria-hidden="true">
+        <circle cx="32" cy="32" r="28"/><circle cx="32" cy="32" r="18"/><circle cx="32" cy="32" r="8"/>
+        <path d="M32 4v12M32 48v12M4 32h12M48 32h12"/>
+      </svg>
+      <p>Your analysis will appear here.</p>
     </div>
-    <p id="score-text" class="hint"></p>
-    <div id="cam" class="cam hidden">
-      <figure><img id="cam-input" alt="Preprocessed input"><figcaption>Preprocessed input</figcaption></figure>
-      <figure><img id="cam-overlay" alt="Grad-CAM overlay"><figcaption>Grad-CAM overlay</figcaption></figure>
+
+    <div id="result-body" class="hidden">
+      <div id="verdict-card" class="verdict-card">
+        <div class="gauge" id="gauge">
+          <svg viewBox="0 0 120 120" aria-hidden="true">
+            <circle class="g-track" cx="60" cy="60" r="52"/>
+            <circle class="g-fill" id="gauge-fill" cx="60" cy="60" r="52"/>
+          </svg>
+          <div class="g-text"><strong id="gauge-value">0%</strong><span>score</span></div>
+        </div>
+        <div>
+          <div id="verdict" class="verdict"></div>
+          <p class="hint" id="verdict-sub"></p>
+        </div>
+      </div>
+
+      <div class="scorebar" aria-label="Model score">
+        <div class="scorebar-fill" id="score-fill"></div>
+        <div class="scorebar-threshold" id="score-threshold"><span>threshold</span></div>
+      </div>
+      <p id="score-text" class="hint"></p>
+
+      <div id="cam" class="cam-block hidden">
+        <div class="cam-head">
+          <h3>Grad-CAM overlay</h3>
+          <label class="range-label">Heatmap
+            <input type="range" id="cam-opacity" min="0" max="100" value="70" aria-label="Heatmap opacity">
+          </label>
+        </div>
+        <div class="cam-stage">
+          <img id="cam-input" alt="Preprocessed input">
+          <img id="cam-overlay" alt="Grad-CAM overlay">
+        </div>
+        <p class="legend"><i></i><span>low influence</span><span>high influence</span></p>
+      </div>
+      <p id="cam-note" class="hint hidden"></p>
+      <p id="meta" class="meta-pill"></p>
     </div>
-    <p id="cam-note" class="hint hidden"></p>
-    <p id="meta" class="hint"></p>
   </section>
 </div>
 {% endif %}

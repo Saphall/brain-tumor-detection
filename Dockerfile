@@ -2,7 +2,10 @@ FROM python:3.11-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
-    PIP_NO_CACHE_DIR=1 \
+    UV_COMPILE_BYTECODE=1 \
+    UV_LINK_MODE=copy \
+    UV_PYTHON_DOWNLOADS=never \
+    PATH="/srv/app/.venv/bin:$PATH" \
     TF_CPP_MIN_LOG_LEVEL=2 \
     KERAS_BACKEND=tensorflow \
     BTD_PROJECT_ROOT=/srv/app \
@@ -12,16 +15,19 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /srv/app
 
-# Dependencies first for better layer caching.
-COPY requirements.txt ./
-RUN python -m pip install --upgrade pip && python -m pip install -r requirements.txt
+COPY --from=ghcr.io/astral-sh/uv:0.14 /uv /uvx /bin/
 
-COPY pyproject.toml setup.py README.md requirements-dev.txt ./
+# Dependencies first for better layer caching.
+COPY pyproject.toml uv.lock .python-version README.md ./
+RUN --mount=type=cache,target=/root/.cache/uv \
+    uv sync --locked --no-dev --no-install-project
+
 COPY src ./src
 COPY app ./app
 COPY configs ./configs
 COPY run.py ./
-RUN python -m pip install --no-deps .
+RUN --mount=type=cache,target=/root/.cache/uv \
+    uv sync --locked --no-dev --no-editable
 
 # Trained models are mounted or copied into artifacts/models.
 RUN mkdir -p artifacts/models \

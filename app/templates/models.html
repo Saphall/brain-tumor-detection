@@ -1,34 +1,46 @@
 {% extends "base.html" %}
-{% block title %}Models · Brain Tumor MRI Classifier{% endblock %}
+{% block title %}Models · NeuroScan{% endblock %}
 {% block content %}
-<h1>Model information</h1>
-<p>Metrics below come from the <strong>validation</strong> split used during training. Held-out test results are in the
-project's <code>artifacts/reports/model_comparison.md</code>.</p>
+<section class="hero compact">
+  <span class="pill"><i class="dot"></i> Model registry</span>
+  <h1>Model <span class="grad">information</span></h1>
+  <p>Metrics below come from the <strong>validation</strong> split used during training. Held-out test results are in the
+  project's <code>artifacts/reports/model_comparison.md</code>.</p>
+</section>
 {% if not models %}
 <div class="card warning"><p>No trained models found. Run <code>python scripts/train.py --model cnn</code>.</p></div>
 {% endif %}
+<div class="model-grid">
 {% for m in models %}
-<section class="card">
-  <h2>{{ m.name }} <small>v{{ m.version }}</small></h2>
-  <table class="kv">
-    <tr><th>Input size</th><td>{{ m.input_size }} × {{ m.input_size }} RGB</td></tr>
-    <tr><th>Classes</th><td>{{ m.class_names | join(', ') }}</td></tr>
-    <tr><th>Decision threshold</th><td>{{ '%.3f' % m.threshold }} ({{ m.threshold_strategy }}, chosen on validation data)</td></tr>
-    {% if m.parameters %}<tr><th>Parameters</th><td>{{ '{:,}'.format(m.parameters.total) }} total / {{ '{:,}'.format(m.parameters.trainable) }} trainable</td></tr>{% endif %}
-    <tr><th>Trained</th><td>{{ m.created_at_utc }}</td></tr>
-    <tr><th>Dataset fingerprint</th><td><code>{{ m.dataset_fingerprint }}</code></td></tr>
-  </table>
+<section class="card model-card">
+  <div class="model-head">
+    <h2>{{ m.name }}</h2>
+    <span class="meta-pill">v{{ m.version }}</span>
+  </div>
+  <dl class="kv">
+    <div><dt>Input size</dt><dd>{{ m.input_size }} × {{ m.input_size }} RGB</dd></div>
+    <div><dt>Classes</dt><dd>{{ m.class_names | join(', ') }}</dd></div>
+    <div><dt>Decision threshold</dt><dd>{{ '%.3f' % m.threshold }} <span class="hint">({{ m.threshold_strategy }}, chosen on validation data)</span></dd></div>
+    {% if m.parameters %}<div><dt>Parameters</dt><dd>{{ '{:,}'.format(m.parameters.total) }} total / {{ '{:,}'.format(m.parameters.trainable) }} trainable</dd></div>{% endif %}
+    <div><dt>Trained</dt><dd>{{ m.created_at_utc }}</dd></div>
+    <div><dt>Dataset fingerprint</dt><dd><code>{{ m.dataset_fingerprint }}</code></dd></div>
+  </dl>
   <h3>Validation metrics</h3>
   <ul class="metrics">
     {% for k, v in m.validation_metrics.items() %}
-    <li><span>{{ k }}</span><strong>{{ '%.3f' % v if v is not none else 'n/a' }}</strong></li>
+    <li>
+      <span>{{ k }}</span>
+      <strong>{{ '%.3f' % v if v is not none else 'n/a' }}</strong>
+      {% if v is not none and v >= 0 and v <= 1 %}<div class="mbar"><i style="width: {{ '%.1f' % (v * 100) }}%"></i></div>{% endif %}
+    </li>
     {% endfor %}
   </ul>
 </section>
 {% endfor %}
+</div>
 <section class="card">
   <h2>Intended use and limitations</h2>
-  <ul>
+  <ul class="limits">
     <li>Trained on a small public dataset of 253 MRI slices; no patient identifiers, scanner or sequence information.</li>
     <li>Scores are uncalibrated and not clinical probabilities.</li>
     <li>Not validated on external data; performance in other settings is unknown.</li>
