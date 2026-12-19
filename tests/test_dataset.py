@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from dataclasses import replace
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -17,7 +19,10 @@ from brain_tumor_detection.data.validation import validate_dataset
 
 @pytest.fixture()
 def manifest(dataset_dir, cfg):
-    return validate_dataset(dataset_dir, cfg).manifest
+    # Synthetic slices all look alike, so near-duplicate matching is platform-sensitive and can
+    # merge images of both classes. Only the byte-identical copy should form a group here.
+    exact_only = replace(cfg, data=replace(cfg.data, near_duplicate_hamming=-1))
+    return validate_dataset(dataset_dir, exact_only).manifest
 
 
 def test_splits_are_stratified_and_complete(manifest, cfg):
@@ -37,8 +42,6 @@ def test_duplicates_never_cross_splits(manifest, cfg):
 
 
 def test_splits_are_reproducible_and_seed_dependent(manifest, cfg):
-    from dataclasses import replace
-
     a = make_splits(manifest, cfg)["split"].tolist()
     assert make_splits(manifest, cfg)["split"].tolist() == a
     other = replace(cfg, project=replace(cfg.project, seed=7))

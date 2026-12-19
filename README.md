@@ -108,7 +108,7 @@ curl -F file=@scan.jpg -F model=vgg16 -F explain=true http://127.0.0.1:5000/api/
 
 Errors are JSON: `400` bad input, `404` unknown model, `413` too large, `422` invalid image, `503` no model available.
 
-**Docker**
+### Docker
 
 ```bash
 docker build -t brain-tumor-detection .
